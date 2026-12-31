@@ -7,6 +7,8 @@ import { LEVELS } from '../public/js/levels.js';
 import { Sim, replay, maxPoints, isin, frame, dot, turn, cross } from '../public/js/core.js';
 import { rank, mergeBest, cleanName } from '../public/js/boards.js';
 import { makeServer } from '../server.js';
+import { topRows } from '../lib/scores.js';
+import { nameAllowed } from '../lib/names.js';
 import { play } from './bot.js';
 import { ROUTES, ECHOES } from './routes.js';
 
@@ -53,6 +55,17 @@ test('bests keep the fastest time and the most points separately', () => {
   assert.deepEqual(rank(p, 'lattice', 'points').map(r => r.name), ['a']);
   assert.equal(cleanName('  a\u202e\n b  '), 'a b');
 });
+test('name filter: lets ordinary names through', () => {
+  for (const n of ['Tessel', 'Eric', 'Hancock', 'Cockburn', 'Yoshitaka', 'Toshitsugu', 'Dick Van Dyken', 'Scunthorpe FC', 'Cassandra', 'Bass Player', 'Mash It', 'Push it!',
+    'Cumming', 'Titus', 'Analiese', 'Grape', 'Drapes', 'Essex', 'Sussex', 'Matsushita', 'Class 455', 'Player 1', '455', 'Raccoon', 'Peacock', 'Shiitake', 'Assassin',
+    'Penistone', 'Wassily', 'José', 'Müller', '山田太郎', 'Иван', 'Kung Fu Kid', '★ Ace ★', 'As', 'A S Byatt', 'Fukuda', 'Fukushima'])
+    assert.ok(nameAllowed(n), n);
+});
+test('name filter: catches rude names and the usual disguises', () => {
+  for (const n of ['fuck', 'FUCK you', 'fuuuuck', 'f u c k', 'f.u.c.k', 'fu ck', 'f*ck', 'f#ck', 'fück', 'sh1t', '$hit', 's h i t', 'Sh!t', 'shit123', 'SHIIIT',
+    'a55', '@ss', 'big ass', 'asses', 'b1tch', 'B!tch', 'сunt', 'n1gg3r', 'faggots', 'hitler88', 'c0ck', 'sh\u200bit', 'ｆｕｃｋ', 's1ut', 'xXpussyXx', 'fuk'])
+    assert.ok(!nameAllowed(cleanName(n)), n);
+});
 test('server: accepts real runs, refuses forged ones, never leaks tokens', async t => {
   const dataDir = await mkdtemp(join(tmpdir(), 'pp-'));
   const s = await makeServer({ dataDir }); await new Promise(r => s.listen(0, r)); t.after(() => s.close());
@@ -64,6 +77,8 @@ test('server: accepts real runs, refuses forged ones, never leaks tokens', async
   assert.equal((await post({ level: LEVELS[0].id, name: 'Cheat', rows: rows.slice(0, 50), player })).status, 422);
   assert.equal((await post({ level: LEVELS[1].id, name: 'Cheat', rows, player })).status, 422);
   assert.equal((await post({ level: 'nope', name: 'x', rows, player })).status, 400);
+  const rude = await post({ level: LEVELS[0].id, name: 'Sh1t', rows, player });
+  assert.equal(rude.status, 400); assert.match((await rude.json()).error, /name/);
   const r = await (await fetch(`${base}/api/scores?level=${LEVELS[0].id}&mode=time`, { headers: { 'x-player': player } })).json();
   assert.deepEqual(r.rows, [{ name: 'Bot', value: sim.result().time, me: true, rank: 1 }]);
   assert.ok(!(await readFile(join(dataDir, 'scores.json'), 'utf8')).includes(player));
@@ -80,4 +95,9 @@ test('server: the rate limit follows the visitor, and scores survive a restart',
   const again = await makeServer({ dataDir }); await new Promise(r => again.listen(0, r)); t.after(() => again.close());
   const r = await (await fetch(`http://localhost:${again.address().port}/api/scores?level=${l.id}&mode=points`)).json();
   assert.equal(r.rows[0].name, 'Bot');
+});
+test('names already on the board are masked if the filter now blocks them', () => {
+  const run = { lattice: { time: 5, points: 5 } };
+  const rows = topRows([{ id: 'a', name: 'Sh1t', runs: run }, { id: 'b', name: 'Ada', runs: run }], { level: 'lattice', mode: 'time' }, 'b');
+  assert.deepEqual(rows.map(r => r.name), ['Anonymous', 'Ada']);
 });

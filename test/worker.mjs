@@ -47,6 +47,7 @@ test('Cloudflare worker', async t => {
       assert.equal((await post({ level: LEVELS[0].id, name: 'x', rows: rows.slice(0, 50), player })).status, 422);
       assert.equal((await post({ level: LEVELS[1].id, name: 'x', rows, player })).status, 422);
       assert.equal((await post({ level: LEVELS[0].id, name: 'x', rows: [[1e12, 0, 127, 0, 0, 0]], player })).status, 422);
+      assert.match((await (await post({ level: LEVELS[0].id, name: 'f u c k', rows, player })).json()).error, /name/);
       assert.equal((await post({ level: 'nope', name: 'x', rows, player })).status, 400);
       assert.equal((await post('x'.repeat(2.1e6))).status, 413);
     });

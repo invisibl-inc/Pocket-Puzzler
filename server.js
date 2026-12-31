@@ -39,7 +39,7 @@ export async function makeServer({ dataDir = process.env.DATA_DIR || 'data', ipH
     let b;
     try { b = await body(req); } catch (e) { return send(res, 400, { error: e.message }); }
     const run = readRun(b);
-    if (!run) return send(res, 400, { error: 'Bad run.' });
+    if (run.error) return send(res, 400, { error: run.error });
     const { level, name } = run, result = replay(level, run.rows, MAX_TICKS);
     if (!result) return send(res, 422, { error: 'This run does not finish the level.' });
     const id = await playerId(run.player), p = players[id] || { runs: {} };

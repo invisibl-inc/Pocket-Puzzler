@@ -65,6 +65,7 @@ object restarts, usually within a minute of nobody playing.
 - `worker/index.js`: the same leaderboard for Cloudflare. It replays runs in short slices, each its own request, to stay
   inside the free plan's processing limits.
 - `lib/scores.js`: rules shared by both servers.
+- `lib/names.js`: the player name filter. Add words to its lists; names already on the board that match show as Anonymous.
 - `test/`: bots that finish every level and reach every hidden bird through the real physics.
 
 Changing physics or a level changes what old recordings do, but stored scores stay. Clear `scores.json` if a level gets easier.

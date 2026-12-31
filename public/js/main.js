@@ -183,6 +183,7 @@ async function post(name) {
   let note;
   try {
     await boards.submit({ ...run, name });
+    store.write('pp.name', name);                    // remembered only once a board has taken it
     const [t, p] = await Promise.all([boards.top(run.level, 'time'), boards.top(run.level, 'points')]);
     const a = t.find(r => r.me)?.rank, b = p.find(r => r.me)?.rank;
     note = boards.home.kind === 'local' ? 'Saved in this browser. No shared leaderboard is connected.' : `On the board: ${a} of ${t.length} for time, ${b} of ${p.length} for points.`;
@@ -190,7 +191,7 @@ async function post(name) {
   } catch (e) { posted = null; note = `${e.message} Your best is kept in this browser.`; }
   if (run === lastRun) $('saved').textContent = note;
 }
-$('save').onsubmit = e => { e.preventDefault(); const n = cleanName($('name').value); if (n) { store.write('pp.name', n); post(n); } };
+$('save').onsubmit = e => { e.preventDefault(); const n = cleanName($('name').value); if (n) post(n); };
 
 /* ── frame loop ── */
 function attract(t) {
