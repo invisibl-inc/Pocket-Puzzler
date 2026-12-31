@@ -70,3 +70,14 @@ test('server: accepts real runs, refuses forged ones, never leaks tokens', async
   assert.equal((await fetch(base + '/..%2fserver.js')).status, 404);
   assert.equal((await fetch(base + '/')).status, 200);
 });
+test('server: the rate limit follows the visitor, and scores survive a restart', async t => {
+  const dataDir = await mkdtemp(join(tmpdir(), 'pp-')), l = LEVELS[0], { rows } = play(l, ROUTES[l.id]);
+  const s = await makeServer({ dataDir, ipHeader: 'CF-Connecting-IP' }); await new Promise(r => s.listen(0, r)); t.after(() => s.close());
+  const post = (ip, b) => fetch(`http://localhost:${s.address().port}/api/scores`, { method: 'POST', headers: { 'cf-connecting-ip': ip }, body: JSON.stringify(b) });
+  for (let i = 0; i < 20; i++) assert.equal((await post('1.1.1.1', {})).status, 400);
+  assert.equal((await post('1.1.1.1', {})).status, 429);
+  assert.equal((await post('2.2.2.2', { level: l.id, name: 'Bot', rows, player: 'cd'.repeat(16) })).status, 200);
+  const again = await makeServer({ dataDir }); await new Promise(r => again.listen(0, r)); t.after(() => again.close());
+  const r = await (await fetch(`http://localhost:${again.address().port}/api/scores?level=${l.id}&mode=points`)).json();
+  assert.equal(r.rows[0].name, 'Bot');
+});

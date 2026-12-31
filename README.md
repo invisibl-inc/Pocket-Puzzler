@@ -35,7 +35,16 @@ Hidden pale birds pay 1,500. Finishing before twice par pays 25 a second. A fall
     npm test
 
 `PORT` sets the port. `DATA_DIR` (default `data/`) holds `scores.json`; put it on a disk that lasts.
-The rate limit counts by socket address, so behind a proxy it covers all players together.
+The rate limit counts by socket address. Behind a proxy, set `CLIENT_IP_HEADER` to a header the proxy always
+overwrites; never use one that visitors can set themselves.
+
+## Put it online with Render
+
+[Deploy to Render](https://render.com/deploy?repo=https://github.com/invisibl-inc/Pocket-Puzzler) reads `render.yaml`
+from `main` and sets up one always-on service with a 1 GB disk for scores. It needs a paid instance: free ones cannot
+have a disk, so the leaderboard would be wiped at every restart. Run only one instance, because scores live in one file.
+
+To remove a name from the board, open the service's Shell, edit `/var/data/scores.json`, then restart the service at once.
 
 ## How it fits together
 

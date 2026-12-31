@@ -14,7 +14,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), 'public');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.svg': 'image/svg+xml' };
 const MAX_BODY = 3e6, MAX_TICKS = 60 * 60 * 15, PER_MINUTE = 20;
 
-export async function makeServer({ dataDir = process.env.DATA_DIR || 'data' } = {}) {
+export async function makeServer({ dataDir = process.env.DATA_DIR || 'data', ipHeader = process.env.CLIENT_IP_HEADER } = {}) {
   const file = join(dataDir, 'scores.json');
   await mkdir(dataDir, { recursive: true });
   let players = {};
@@ -36,7 +36,7 @@ export async function makeServer({ dataDir = process.env.DATA_DIR || 'data' } = 
   });
 
   async function post(req, res) {
-    const ip = req.socket.remoteAddress, n = (seen.get(ip) || 0) + 1;
+    const ip = (ipHeader && req.headers[ipHeader.toLowerCase()]) || req.socket.remoteAddress, n = (seen.get(ip) || 0) + 1;
     seen.set(ip, n);
     if (n > PER_MINUTE) return send(res, 429, { error: 'Too many runs. Wait a minute.' });
     let b;
@@ -80,5 +80,8 @@ export async function makeServer({ dataDir = process.env.DATA_DIR || 'data' } = 
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.PORT) || 8080;
-  (await makeServer()).listen(port, () => console.log(`Pocket Puzzler on http://localhost:${port}`));
+  const server = await makeServer();
+  server.listen(port, '0.0.0.0', () => console.log(`Pocket Puzzler on http://localhost:${port}`));
+  // A redeploy sends SIGTERM: finish requests in flight, so no accepted run is lost, then go.
+  process.on('SIGTERM', () => { server.close(() => process.exit(0)); server.closeIdleConnections(); setTimeout(() => process.exit(0), 10000).unref(); });
 }
