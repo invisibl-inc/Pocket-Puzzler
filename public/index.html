@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pocket Puzzler</title>
+<meta name="claude:search" content="A single-player first-person puzzle game set in impossible architecture inspired by M. C. Escher. The player walks on walls, climbs an endless staircase, swaps figure and ground, falls through a repeating lattice and joins broken bridges by perspective, racing for the fastest time or the most points on leaderboards. Drawn like a woodcut in ink, paper and one spot colour. Made for touch: a thumb stick, drag to look, jump and swap buttons. A 3D puzzle platformer and speedrun game.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Federo&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-screen="menu">
+<canvas id="view" aria-label="Game view"></canvas>
+
+<main id="menu">
+  <header><h1>Pocket Puzzler</h1><p>Collect every bird, then find the door. Fast runs and rich runs each have a board.</p></header>
+  <ol id="levels"></ol>
+  <section id="board" aria-label="Leaderboard">
+    <div class="tabs" role="group" aria-label="Leaderboard shown">
+      <button data-mode="time" aria-pressed="true">Fastest</button><button data-mode="points" aria-pressed="false">Most points</button><button data-mode="all" aria-pressed="false">All levels</button>
+    </div>
+    <ol id="rows"></ol>
+    <p id="where"></p>
+  </section>
+  <details><summary>How to play</summary>
+    <dl id="keys"></dl>
+    <p>Birds are worth 500 points, rising to 2,500 when you take them within 12 seconds of each other. Pale birds are optional and worth 1,500. Finishing early pays 25 a second. A fall costs 200, a hint 250.</p>
+  </details>
+</main>
+<p id="caption" aria-hidden="true"></p>
+
+<div id="hud" aria-hidden="true">
+  <div id="clock">0:00.0</div><div id="birds"></div><div id="points">0</div>
+  <i id="dot"></i><b id="marker"></b><p id="say"></p>
+</div>
+<div id="touch">
+  <div id="stick"><i></i></div>
+  <button id="tPause">Pause</button><button id="tHint">Hint</button><button id="tSwap">Swap</button><button id="tJump">Jump</button>
+</div>
+
+<section id="pause" class="sheet" role="dialog" aria-label="Paused">
+  <h2>Paused</h2>
+  <p id="pauseTip"></p>
+  <button id="resume" class="main">Resume</button>
+  <button id="unstick">Back to last safe spot (−200)</button>
+  <button id="restart">Restart level</button>
+  <button id="quit">Leave to menu</button>
+  <label for="sens">Look speed <input id="sens" type="range" min="0.3" max="2.5" step="0.1" value="1"></label>
+  <label for="sound"><input id="sound" type="checkbox" checked> Sound</label>
+</section>
+
+<section id="result" class="sheet" role="dialog" aria-label="Level finished">
+  <h2 id="rTitle"></h2>
+  <div class="big"><div><b id="rTime"></b><span id="rTimeNote"></span></div><div><b id="rPoints"></b><span id="rPointsNote"></span></div></div>
+  <p id="rDetail"></p>
+  <form id="save"><label for="name">Name on the board</label><div><input id="name" maxlength="18" autocomplete="nickname" required><button class="main">Post run</button></div></form>
+  <p id="saved" role="status"></p>
+  <div class="row"><button id="next" class="main">Next level</button><button id="again">Run again</button><button id="toMenu">Menu</button></div>
+</section>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
