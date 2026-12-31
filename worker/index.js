@@ -70,7 +70,7 @@ export class Board extends DurableObject {
     let b;
     try { b = await req.json(); } catch { return json({ error: 'Not JSON.' }, 400); }
     const run = readRun(b);
-    if (!run) return json({ error: 'Bad run.' }, 400);
+    if (run.error) return json({ error: run.error }, 400);
     const job = crypto.randomUUID();
     this.jobs.set(job, { at: now, run, id: await playerId(run.player), replay: new Replay(run.level, run.rows, MAX_TICKS) });
     return new Response(null, { status: 202, headers: { 'x-job': job } });
