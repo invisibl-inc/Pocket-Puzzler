@@ -1,0 +1,10 @@
+{
+  "name": "pocket-puzzler",
+  "version": "1.0.0",
+  "description": "First-person impossible-space puzzles with time and points leaderboards",
+  "type": "module",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node server.js", "test": "node --test test/*.test.js" }
+}
