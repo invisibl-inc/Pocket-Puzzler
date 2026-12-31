@@ -38,13 +38,20 @@ Hidden pale birds pay 1,500. Finishing before twice par pays 25 a second. A fall
 The rate limit counts by socket address. Behind a proxy, set `CLIENT_IP_HEADER` to a header the proxy always
 overwrites; never use one that visitors can set themselves.
 
-## Put it online with Render
+## Put it online free with Cloudflare
 
-[Deploy to Render](https://render.com/deploy?repo=https://github.com/invisibl-inc/Pocket-Puzzler) reads `render.yaml`
-from `main` and sets up one always-on service with a 1 GB disk for scores. It needs a paid instance: free ones cannot
-have a disk, so the leaderboard would be wiped at every restart. Run only one instance, because scores live in one file.
+`wrangler.jsonc` describes a Cloudflare Worker that serves the game and keeps scores in a SQLite-backed Durable Object.
+Both are on the Workers Free plan.
 
-To remove a name from the board, open the service's Shell, edit `/var/data/scores.json`, then restart the service at once.
+- From the dashboard: Workers & Pages, create an application, import this repository. Leave the build command empty and
+  the deploy command as `npx wrangler deploy`. Every push to `main` then redeploys.
+- Or from a computer: `npm install`, `npx wrangler login`, `npm run deploy`.
+
+`npm run dev:worker` runs it locally, `npm run test:worker` tests it.
+
+To remove a name, open the Durable Object's data in the dashboard and run
+`DELETE FROM runs WHERE player IN (SELECT id FROM players WHERE name = '...')`. The board catches up the next time the
+object restarts, usually within a minute of nobody playing.
 
 ## How it fits together
 
@@ -55,6 +62,9 @@ To remove a name from the board, open the service's Shell, edit `/var/data/score
 - `public/js/boards.js`: leaderboards. Uses `server.js` if present, a Claude artifact's database if published there, else this browser.
 - `server.js`: serves the game and the leaderboard. It replays each run's recorded inputs and stores the time and
   points it gets itself, so a made-up score is refused. A bot that plays well would still be accepted.
+- `worker/index.js`: the same leaderboard for Cloudflare. It replays runs in short slices, each its own request, to stay
+  inside the free plan's processing limits.
+- `lib/scores.js`: rules shared by both servers.
 - `test/`: bots that finish every level and reach every hidden bird through the real physics.
 
 Changing physics or a level changes what old recordings do, but stored scores stay. Clear `scores.json` if a level gets easier.

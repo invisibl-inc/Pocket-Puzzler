@@ -320,19 +320,28 @@ export class Recorder {
     else this.rows.push([1, i.x, i.y, dy, i.pitch, i.btn]);
   }
 }
-export function replay(level, rows, maxTicks = 60 * 60 * 30) {
-  const sim = new Sim(level);
-  let yaw = 0, n = 0;
-  for (const row of rows) {
-    if (!Array.isArray(row) || row.length !== 6 || !row.every(Number.isInteger) || row[0] < 1) return null;
-    const [count, x, y, dyaw, pitch, btn] = row;
-    for (let i = 0; i < count; i++) {
-      if (++n > maxTicks) return null;
-      yaw += dyaw;
-      sim.step({ x, y, yaw, pitch, btn });
-      sim.events.length = 0;
-      if (sim.done) return sim.result();
-    }
+/** Re-plays a recording, all at once or a slice at a time. */
+export class Replay {
+  constructor(level, rows, maxTicks = 60 * 60 * 30) {
+    Object.assign(this, { sim: new Sim(level), rows, maxTicks, row: 0, i: 0, yaw: 0, ticks: 0 });
   }
-  return null;
+  /** Returns undefined while there is more to do, null for a bad run, or the result. */
+  advance(budget = Infinity) {
+    const { sim, rows } = this;
+    for (; this.row < rows.length; this.row++, this.i = 0) {
+      const row = rows[this.row];
+      if (!Array.isArray(row) || row.length !== 6 || !row.every(Number.isInteger) || row[0] < 1) return null;
+      const [count, x, y, dyaw, pitch, btn] = row;
+      for (; this.i < count; this.i++) {
+        if (budget-- <= 0) return undefined;
+        if (++this.ticks > this.maxTicks) return null;
+        this.yaw += dyaw;
+        sim.step({ x, y, yaw: this.yaw, pitch, btn });
+        sim.events.length = 0;
+        if (sim.done) return sim.result();
+      }
+    }
+    return null;
+  }
 }
+export const replay = (level, rows, maxTicks) => new Replay(level, rows, maxTicks).advance();

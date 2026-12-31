@@ -5,6 +5,20 @@
   "type": "module",
   "private": true,
   "license": "SEE LICENSE IN LICENSE",
-  "engines": { "node": ">=20" },
-  "scripts": { "start": "node server.js", "test": "node --test test/*.test.js" }
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js",
+    "dev:worker": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test:worker": "node --test test/worker.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "4.177.0"
+  },
+  "overrides": {
+    "ws": "8.23.4"
+  }
 }

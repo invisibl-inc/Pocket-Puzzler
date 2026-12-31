@@ -3,16 +3,14 @@
 // the time and points stored are the ones this replay produces, never the client's.
 import { createServer } from 'node:http';
 import { readFile, writeFile, rename, mkdir } from 'node:fs/promises';
-import { createHash } from 'node:crypto';
 import { join, normalize, extname, dirname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { replay } from './public/js/core.js';
-import { levelById } from './public/js/levels.js';
-import { rank, mergeBest, cleanName } from './public/js/boards.js';
+import { mergeBest } from './public/js/boards.js';
+import { MAX_BODY, MAX_TICKS, PER_MINUTE, playerId, readRun, readQuery, topRows } from './lib/scores.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), 'public');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.svg': 'image/svg+xml' };
-const MAX_BODY = 3e6, MAX_TICKS = 60 * 60 * 15, PER_MINUTE = 20;
 
 export async function makeServer({ dataDir = process.env.DATA_DIR || 'data', ipHeader = process.env.CLIENT_IP_HEADER } = {}) {
   const file = join(dataDir, 'scores.json');
@@ -23,7 +21,6 @@ export async function makeServer({ dataDir = process.env.DATA_DIR || 'data', ipH
   const save = () => (saving = saving.catch(() => {}).then(async () => {
     await writeFile(file + '.tmp', JSON.stringify(players)); await rename(file + '.tmp', file);
   }));
-  const hash = t => createHash('sha256').update(t).digest('hex').slice(0, 24);
   const seen = new Map();
   setInterval(() => seen.clear(), 60000).unref();
 
@@ -41,11 +38,11 @@ export async function makeServer({ dataDir = process.env.DATA_DIR || 'data', ipH
     if (n > PER_MINUTE) return send(res, 429, { error: 'Too many runs. Wait a minute.' });
     let b;
     try { b = await body(req); } catch (e) { return send(res, 400, { error: e.message }); }
-    const level = levelById(b?.level), name = cleanName(b?.name);
-    if (!level || !name || !/^[0-9a-f]{32}$/.test(b.player) || !Array.isArray(b.rows)) return send(res, 400, { error: 'Bad run.' });
-    const result = replay(level, b.rows, MAX_TICKS);
+    const run = readRun(b);
+    if (!run) return send(res, 400, { error: 'Bad run.' });
+    const { level, name } = run, result = replay(level, run.rows, MAX_TICKS);
     if (!result) return send(res, 422, { error: 'This run does not finish the level.' });
-    const id = hash(b.player), p = players[id] || { runs: {} };
+    const id = await playerId(run.player), p = players[id] || { runs: {} };
     p.name = name; p.runs[level.id] = mergeBest(p.runs[level.id], result);
     players[id] = p;
     await save();
@@ -58,11 +55,10 @@ export async function makeServer({ dataDir = process.env.DATA_DIR || 'data', ipH
       if (url.pathname === '/api/health') return send(res, 200, { game: 'pocket-puzzler' });
       if (url.pathname === '/api/scores') {
         if (req.method === 'POST') return await post(req, res);
-        const level = url.searchParams.get('level'), mode = url.searchParams.get('mode') === 'points' ? 'points' : 'time';
-        if (level !== 'all' && !levelById(level)) return send(res, 404, { error: 'No such level.' });
-        const me = req.headers['x-player'] ? hash(String(req.headers['x-player'])) : '';
-        const all = rank(Object.entries(players).map(([id, p]) => ({ ...p, me: id === me })), level, mode);
-        return send(res, 200, { rows: all.filter(r => r.rank <= 100 || r.me) });
+        const q = readQuery(url);
+        if (!q) return send(res, 404, { error: 'No such level.' });
+        const me = req.headers['x-player'] ? await playerId(String(req.headers['x-player'])) : '';
+        return send(res, 200, { rows: topRows(Object.entries(players).map(([id, p]) => ({ id, ...p })), q, me) });
       }
       const path = normalize(join(ROOT, decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname)));
       if (!path.startsWith(ROOT + sep)) return send(res, 404, { error: 'Not found.' });
